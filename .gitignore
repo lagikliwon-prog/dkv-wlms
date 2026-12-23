@@ -1,0 +1,20 @@
+# dependensi & artefak build
+node_modules/
+dist/
+
+# kerahasiaan — JANGAN pernah ikut ke GitHub
+.env
+.env.*
+!.env.example
+
+# cache, log, & file sistem
+.cache/
+.npm/
+.local/
+*.log
+.DS_Store
+Thumbs.db
+.sudo_as_admin_successful
+
+# materi pribadi (screenshot referensi — bukan bagian aplikasi)
+uploads/
