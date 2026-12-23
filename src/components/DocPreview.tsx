@@ -180,6 +180,23 @@ export default function DocPreview({ doc, settings, fileName, onClose, autoPrint
             </div>
           )}
 
+          {/* galeri foto aset */}
+          {doc.gallery && doc.gallery.length > 0 && (
+            <div className="mt-4">
+              <p className="mb-2 text-[10px] font-black uppercase tracking-[0.14em] text-night">Foto Aset</p>
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                {doc.gallery.map((g, i) => (
+                  <figure key={i} className="rounded-lg border border-line bg-white p-1.5">
+                    <img src={g.src} alt={g.caption} className="h-24 w-full rounded object-cover" />
+                    <figcaption className="mt-1 truncate text-center text-[7.5px] font-bold text-ink-soft" title={g.caption}>
+                      {g.caption}
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+            </div>
+          )}
+
           {doc.notes && doc.notes.length > 0 && (
             <div className="mt-3 rounded-xl border border-amber/40 bg-amber-soft px-3 py-2">
               <p className="text-[8.5px] font-black uppercase tracking-[0.16em] text-[#7a5208]">Catatan</p>
