@@ -75,3 +75,32 @@ export function effectiveLoanStatus(l: { status: string; dueDate: string }): "me
   if (l.status === "dipinjam" && isOverdue(l.dueDate)) return "terlambat";
   return l.status as never;
 }
+
+/** Kompres gambar menjadi dataURL JPEG (maks sisi terpanjang maxDim px) — untuk foto aset. */
+export function compressImageToDataURL(file: File, maxDim = 960, quality = 0.75): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      const w = Math.max(1, Math.round(img.width * scale));
+      const h = Math.max(1, Math.round(img.height * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        reject(new Error("canvas tidak tersedia"));
+        return;
+      }
+      ctx.drawImage(img, 0, 0, w, h);
+      resolve(canvas.toDataURL("image/jpeg", quality));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("gambar tidak terbaca"));
+    };
+    img.src = url;
+  });
+}

@@ -11,6 +11,7 @@ import {
   Mail,
   ShieldCheck,
   Sparkles,
+  User,
 } from "lucide-react";
 import { useStore } from "../lib/store";
 import LogoMark from "../components/Logo";
@@ -30,12 +31,16 @@ function readLock(): { fails: number; until: number } {
 }
 
 export default function Login() {
-  const { login, navigate } = useStore();
+  const { login, navigate, register } = useStore();
 
+  const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [nama, setNama] = useState("");
+  const [pw2, setPw2] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [shaking, setShaking] = useState(false);
   const [lock, setLock] = useState(readLock);
@@ -103,13 +108,49 @@ export default function Login() {
     window.setTimeout(() => setShaking(false), 500);
   };
 
+  const doRegister = () => {
+    setError(null);
+    setNotice(null);
+    if (nama.trim().length < 2) {
+      setError("Nama lengkap wajib diisi.");
+      return;
+    }
+    if (password.length < 6) {
+      setError("Kata sandi minimal 6 karakter.");
+      return;
+    }
+    if (password !== pw2) {
+      setError("Ulangi kata sandi tidak sama.");
+      return;
+    }
+    setLoading(true);
+    void register(nama, email, password).then((res) => {
+      setLoading(false);
+      if (res.ok) {
+        setNotice(res.message);
+        setMode("login");
+        setNama("");
+        setPassword("");
+        setPw2("");
+        setEmail("");
+      } else {
+        setError(res.message);
+      }
+    });
+  };
+
   const submit = (e?: FormEvent) => {
     e?.preventDefault();
     if (locked) {
       setError(`Login dikunci. Tunggu ${remain} detik lagi.`);
       return;
     }
+    if (mode === "register") {
+      doRegister();
+      return;
+    }
     setError(null);
+    setNotice(null);
     setLoading(true);
     // sedikit delay agar terasa seperti autentikasi nyata
     window.setTimeout(() => {
@@ -241,11 +282,34 @@ export default function Login() {
             </div>
           </div>
           <p className="mt-3 text-[11px] font-medium leading-relaxed text-ink-soft">
-            Masuk dengan akun dinas <span className="font-bold text-ink">@smkn2mjl.sch.id</span> untuk mengakses inventaris, peminjaman, dan laporan.
+            {mode === "login" ? (
+              <>
+                Masuk dengan akun dinas <span className="font-bold text-ink">@smkn2mjl.sch.id</span> untuk mengakses inventaris, peminjaman, dan laporan.
+              </>
+            ) : (
+              <>
+                Buat akun baru dengan email Anda — akun akan <span className="font-bold text-ink">aktif setelah disetujui Super Admin</span>.
+              </>
+            )}
           </p>
 
           {/* ===== form ===== */}
           <form onSubmit={submit} className="mt-5 rounded-3xl border border-line bg-panel p-5 shadow-card sm:p-6">
+            {mode === "register" && (
+              <div className="relative">
+                <User size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-soft" />
+                <input
+                  type="text"
+                  required
+                  value={nama}
+                  onChange={(e) => setNama(e.target.value)}
+                  placeholder="Nama lengkap"
+                  aria-label="Nama lengkap"
+                  autoComplete="name"
+                  className={`${inputCls} h-12 rounded-2xl pl-11 text-[13px]`}
+                />
+              </div>
+            )}
             <div className="relative">
               <Mail size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-soft" />
               <input
@@ -268,7 +332,7 @@ export default function Login() {
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
                 aria-label="Kata sandi"
-                autoComplete="current-password"
+                  autoComplete={mode === "register" ? "new-password" : "current-password"}
                 className={`${inputCls} h-12 rounded-2xl pl-11 pr-12 text-[13px]`}
               />
               <button
@@ -280,6 +344,28 @@ export default function Login() {
                 {showPw ? <EyeOff size={17} /> : <Eye size={17} />}
               </button>
             </div>
+
+            {mode === "register" && (
+              <div className="relative mt-3">
+                <Lock size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-soft" />
+                <input
+                  type={showPw ? "text" : "password"}
+                  required
+                  value={pw2}
+                  onChange={(e) => setPw2(e.target.value)}
+                  placeholder="Ulangi kata sandi"
+                  aria-label="Ulangi kata sandi"
+                  autoComplete="new-password"
+                  className={`${inputCls} h-12 rounded-2xl pl-11 pr-12 text-[13px]`}
+                />
+              </div>
+            )}
+
+            {notice && (
+              <p role="status" className="mt-3 flex items-center gap-2 rounded-xl border border-teal/35 bg-teal-soft px-3 py-2 text-[11px] font-bold text-teal">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-teal" /> {notice}
+              </p>
+            )}
 
             {error && (
               <p role="alert" className="mt-3 flex items-center gap-2 rounded-xl border border-[#e5b4ad] bg-[#fbe4e1] px-3 py-2 text-[11px] font-bold text-[#b3382a]">
@@ -299,6 +385,11 @@ export default function Login() {
               ) : locked ? (
                 <>
                   <Lock size={16} /> Terkunci · {remain}s
+                </>
+              ) : mode === "register" ? (
+                <>
+                  Daftar Sekarang
+                  <ArrowRight size={17} className="transition-transform duration-200 group-hover:translate-x-1" />
                 </>
               ) : (
                 <>
@@ -330,8 +421,42 @@ export default function Login() {
               </>
             )}
 
+            <div className="mt-4 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-ink-soft">
+              {mode === "login" ? (
+                <>
+                  Belum punya akun?
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode("register");
+                      setError(null);
+                      setNotice(null);
+                    }}
+                    className="font-extrabold text-flame-deep underline-offset-2 hover:underline"
+                  >
+                    Buat Akun
+                  </button>
+                </>
+              ) : (
+                <>
+                  Sudah punya akun?
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode("login");
+                      setError(null);
+                      setNotice(null);
+                    }}
+                    className="font-extrabold text-flame-deep underline-offset-2 hover:underline"
+                  >
+                    Masuk di sini
+                  </button>
+                </>
+              )}
+            </div>
+
             <div className="mt-3 flex items-center justify-center gap-2 text-[9px] font-semibold text-ink-soft">
-              <ShieldCheck size={12} className="text-teal" /> RBAC 6 peran · Pengguna baru otomatis masuk sebagai <b>Guru</b> sampai diperbarui Super Admin
+              <ShieldCheck size={12} className="text-teal" /> RBAC 6 peran · akun baru aktif setelah <b>disetujui Super Admin</b>
             </div>
           </form>
 

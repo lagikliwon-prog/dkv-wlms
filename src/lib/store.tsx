@@ -73,6 +73,8 @@ export interface Store {
   dismissToast: (id: number) => void;
   can: (p: Permission) => boolean;
   login: (email: string, password: string) => Promise<{ ok: boolean; message: string }>;
+  /** pendaftaran mandiri — baris pengguna dibuat "menunggu" sampai disetujui Super Admin */
+  register: (name: string, email: string, password: string) => Promise<{ ok: boolean; message: string }>;
   logout: () => void;
   /* inventaris */
   addItem: (item: Omit<DB["items"][number], "id">) => void;
@@ -242,13 +244,57 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               ...d.log,
             ].slice(0, 40),
           }));
-        } else {
+        } else if (matched && !matched.active) {
           await sb.auth.signOut();
           pushToast(
             "error",
-            "Akun Google belum terdaftar",
-            "Email dari Google belum ada di data aplikasi. Minta Super Admin menambahkannya di Pengguna & Peran.",
+            matched.pending ? "Menunggu persetujuan Super Admin" : "Akun nonaktif",
+            matched.pending
+              ? "Pendaftaran Anda belum disetujui. Tunggu persetujuan Super Admin, lalu coba masuk lagi."
+              : "Akun dinonaktifkan. Hubungi Super Admin DKV.",
           );
+          setRoute("login");
+        } else if (email) {
+          /* email belum ada di data aplikasi → buat otomatis sebagai menunggu persetujuan */
+          const meta = data.session.user.user_metadata as Record<string, unknown> | undefined;
+          const gName =
+            typeof meta?.full_name === "string" && meta.full_name.trim()
+              ? meta.full_name.trim()
+              : email.split("@")[0];
+          const autoUser: User = {
+            id: uid("u"),
+            name: gName,
+            email,
+            password: "",
+            role: "guru",
+            nip: "",
+            subject: "",
+            active: false,
+            pending: true,
+            lastLogin: new Date(0).toISOString(),
+          };
+          await sb.auth.signOut();
+          let base: DB = dbRef.current;
+          try {
+            const remote = await fetchRemoteState();
+            if (remote?.data && Array.isArray((remote.data as DB).users)) base = remote.data as DB;
+          } catch {
+            /* fallback ke data lokal */
+          }
+          if (!base.users.some((u) => u.email.toLowerCase() === email)) {
+            const next: DB = { ...base, users: [autoUser, ...base.users] };
+            await pushRemoteState(next);
+            setDb(next);
+          }
+          pushToast(
+            "info",
+            "Akun terdaftar otomatis",
+            "Email Anda dibuatkan akun baru — menunggu persetujuan Super Admin sebelum bisa masuk.",
+          );
+          setRoute("login");
+        } else {
+          await sb.auth.signOut();
+          pushToast("error", "Gagal masuk", "Sesi login tidak memiliki email.");
           setRoute("login");
         }
       }
@@ -313,10 +359,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           password,
         });
         if (error) {
-          return failWithLog(
-            "Email atau kata sandi tidak dikenali Supabase Auth. Pastikan akun dibuat di dashboard Supabase.",
-            `Percobaan login gagal (Supabase Auth): ${email.trim()}`,
-          );
+          const errMsg = /not confirmed/i.test(error.message)
+            ? "Email belum dikonfirmasi. Periksa kotak masuk email Anda untuk tautan konfirmasi."
+            : /invalid login credentials/i.test(error.message)
+              ? "Email atau kata sandi salah."
+              : "Login Supabase gagal. Pastikan akun sudah terdaftar.";
+          return failWithLog(errMsg, `Percobaan login gagal (Supabase Auth): ${email.trim()}`);
         }
         const found = db.users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
         if (!found) {
@@ -328,7 +376,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
         if (!found.active) {
           await sb.auth.signOut();
-          return failWithLog("Akun nonaktif. Hubungi Super Admin DKV.", `Percobaan login akun nonaktif: ${email.trim()}`);
+          return failWithLog(
+            found.pending
+              ? "Pendaftaran Anda menunggu persetujuan Super Admin. Tunggu dulu, lalu coba masuk lagi."
+              : "Akun nonaktif. Hubungi Super Admin DKV.",
+            `Percobaan login akun nonaktif: ${email.trim()}`,
+          );
         }
         try {
           localStorage.setItem(SESSION_KEY, found.id);
@@ -352,7 +405,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       /* mode lokal (tanpa Supabase) */
       const found = db.users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
       if (!found) return failWithLog("Email tidak terdaftar. Hubungi Super Admin.", `Percobaan login gagal — email tidak dikenal: ${email.trim()}`);
-      if (!found.active) return failWithLog("Akun nonaktif. Hubungi Super Admin DKV.", `Percobaan login akun nonaktif: ${email.trim()}`);
+      if (!found.active)
+        return failWithLog(
+          found.pending
+            ? "Pendaftaran Anda menunggu persetujuan Super Admin. Tunggu dulu, lalu coba masuk lagi."
+            : "Akun nonaktif. Hubungi Super Admin DKV.",
+          `Percobaan login akun nonaktif: ${email.trim()}`,
+        );
       if (found.password !== password) return failWithLog("Kata sandi salah. Coba lagi.", `Percobaan login gagal — sandi salah: ${email.trim()}`);
       try {
         localStorage.setItem(SESSION_KEY, found.id);
@@ -374,6 +433,78 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
     [db.users],
   );
+
+  const register: Store["register"] = async (name, email, password) => {
+    const nm = name.trim();
+    const em = email.trim().toLowerCase();
+    if (nm.length < 2) return { ok: false, message: "Nama lengkap wajib diisi." };
+    if (!em.includes("@")) return { ok: false, message: "Format email tidak valid." };
+    if (password.length < 6) return { ok: false, message: "Kata sandi minimal 6 karakter." };
+    if (db.users.some((u) => u.email.toLowerCase() === em)) {
+      return { ok: false, message: "Email sudah terdaftar. Silakan masuk dengan akun tersebut." };
+    }
+    const sb = supabaseConfigured ? getSupabase() : null;
+    const pendingUser: User = {
+      id: uid("u"),
+      name: nm,
+      email: em,
+      password,
+      role: "guru",
+      nip: "",
+      subject: "",
+      active: false,
+      pending: true,
+      lastLogin: new Date(0).toISOString(),
+    };
+
+    if (sb) {
+      const { data, error } = await sb.auth.signUp({ email: em, password });
+      if (error) {
+        const msg = /signups? (is )?not allowed|signup.*disabled/i.test(error.message)
+          ? "Pendaftaran belum diaktifkan. Hubungi Super Admin untuk mendaftarkan Anda."
+          : `Pendaftaran gagal: ${error.message}`;
+        return { ok: false, message: msg };
+      }
+      /* tulis baris "menunggu" ke data bersama (baca–ubah–tulis) */
+      let base: DB | null = null;
+      for (let i = 0; i < 2 && !base; i++) {
+        try {
+          const remote = await fetchRemoteState();
+          if (remote?.data && Array.isArray((remote.data as DB).users)) base = remote.data as DB;
+        } catch {
+          /* coba lagi sekali */
+        }
+      }
+      if (base) {
+        if (!base.users.some((u) => u.email.toLowerCase() === em)) {
+          const next: DB = { ...base, users: [pendingUser, ...base.users] };
+          await pushRemoteState(next);
+          setDb(next);
+        }
+      } else {
+        /* baris bersama belum ada (proyek baru) — publikasikan data lokal + pengguna baru */
+        const next: DB = { ...dbRef.current, users: [pendingUser, ...dbRef.current.users] };
+        await pushRemoteState(next);
+        setDb(next);
+      }
+      try {
+        await sb.auth.signOut();
+      } catch {
+        /* abaikan sesi signUp */
+      }
+      const needConfirm = Boolean(data.user && !data.session);
+      return {
+        ok: true,
+        message: needConfirm
+          ? "Pendaftaran berhasil! Cek email untuk konfirmasi, lalu tunggu persetujuan Super Admin."
+          : "Pendaftaran berhasil — menunggu persetujuan Super Admin sebelum bisa masuk.",
+      };
+    }
+
+    /* mode lokal (tanpa Supabase) */
+    setDb((d) => ({ ...d, users: [pendingUser, ...d.users] }));
+    return { ok: true, message: "Pendaftaran berhasil — menunggu persetujuan Super Admin." };
+  };
 
   const logout = useCallback(() => {
     if (supabaseConfigured) {
@@ -604,9 +735,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return;
       }
     }
+    const approved = patch.active === true && target.pending;
+    if (approved) patch = { ...patch, pending: false };
     setDb((d) => ({ ...d, users: d.users.map((u) => (u.id === id ? { ...u, ...patch } : u)) }));
-    if (user) log(user.name, `memperbarui data pengguna ${target.name}`);
-    pushToast("success", "Data pengguna diperbarui", patch.name ?? target.name);
+    if (user) log(user.name, approved ? `menyetujui pendaftaran ${target.name}` : `memperbarui data pengguna ${target.name}`);
+    pushToast("success", approved ? "Pendaftaran disetujui" : "Data pengguna diperbarui", approved ? `${target.name} kini akun aktif.` : patch.name ?? target.name);
   };
   const deleteUser: Store["deleteUser"] = (id) => {
     const target = db.users.find((u) => u.id === id);
@@ -632,8 +765,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     pushToast("success", "Peran diperbarui");
   };
   const toggleUserActive: Store["toggleUserActive"] = (id) => {
-    setDb((d) => ({ ...d, users: d.users.map((u) => (u.id === id ? { ...u, active: !u.active } : u)) }));
-    pushToast("info", "Status akun diubah");
+    const target = db.users.find((u) => u.id === id);
+    const turningOn = target ? !target.active : false;
+    const approving = turningOn && Boolean(target?.pending);
+    setDb((d) => ({
+      ...d,
+      users: d.users.map((u) => (u.id === id ? { ...u, active: !u.active, ...(approving ? { pending: false } : {}) } : u)),
+    }));
+    pushToast("info", approving ? "Pendaftaran disetujui — akun aktif" : "Status akun diubah");
   };
 
   /* ---------- fasilitas ---------- */
@@ -883,6 +1022,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     dismissToast,
     can: cap,
     login,
+    register,
     logout,
     addItem,
     updateItem,

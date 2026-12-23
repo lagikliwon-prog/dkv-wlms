@@ -1,12 +1,12 @@
-import { useMemo, useRef, useState } from "react";
-import { ChevronDown, Download, Package, Pencil, Plus, Printer, QrCode, Search, Trash2, Upload, Wrench } from "lucide-react";
+import { useMemo, useRef, useState, type ChangeEvent } from "react";
+import { ChevronDown, Download, Image, Package, Pencil, Plus, Printer, QrCode, Search, Trash2, Upload, Wrench } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useStore } from "../lib/store";
 import { Badge, EmptyState, Field, Modal, Pager, inputCls } from "../components/ui";
 import ImportModal from "../components/ImportModal";
 import { col, exportCSV, exportJSON, num, type CSVRecord } from "../lib/io";
 import { CONDITION_LABEL, type Condition, type ImportMode, type InventoryItem } from "../types";
-import { fmtIDR, fmtIDRShort, fmtNum } from "../lib/utils";
+import { compressImageToDataURL, fmtIDR, fmtIDRShort, fmtNum } from "../lib/utils";
 
 const PAGE_SIZE = 9;
 
@@ -20,6 +20,7 @@ export default function Inventaris() {
   const [cond, setCond] = useState("semua");
   const [page, setPage] = useState(1);
   const [qrItem, setQrItem] = useState<InventoryItem | null>(null);
+  const [zoomItem, setZoomItem] = useState<InventoryItem | null>(null);
   const [editItem, setEditItem] = useState<InventoryItem | "new" | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const qrRef = useRef<HTMLDivElement>(null);
@@ -94,6 +95,7 @@ export default function Inventaris() {
         unit: col(r, "Satuan", "Unit") || "unit",
         price: Math.max(0, num(col(r, "Harga (IDR)", "Harga", "Price"))),
         acquired: num(col(r, "Tahun", "Tahun Perolehan", "Acquired"), new Date().getFullYear()),
+        ...(r.image ? { image: r.image } : {}),
       };
     });
     const res = importItems(rows, mode);
@@ -110,6 +112,27 @@ export default function Inventaris() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url; a.download = `QR-${qrItem.code}.svg`; a.click(); URL.revokeObjectURL(url);
+  };
+
+  const onPickPhoto = async (e: ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    if (!f.type.startsWith("image/")) {
+      toast("error", "Bukan file gambar", "Pilih file JPG/PNG/WebP.");
+      return;
+    }
+    if (f.size > 8 * 1024 * 1024) {
+      toast("error", "Gambar terlalu besar", "Maksimal 8 MB per foto.");
+      return;
+    }
+    try {
+      const dataUrl = await compressImageToDataURL(f);
+      setForm((prev) => ({ ...prev, image: dataUrl }));
+      toast("success", "Foto siap", "Otomatis dikompres agar hemat penyimpanan.");
+    } catch {
+      toast("error", "Gagal membaca gambar", "Coba file gambar lain.");
+    }
   };
 
   const editState = editItem && editItem !== "new" ? editItem : null;
@@ -202,7 +225,19 @@ export default function Inventaris() {
                 return (
                   <tr key={i.id} className="transition hover:bg-card">
                     <td className="whitespace-nowrap px-4 py-2.5"><span className="rounded-md bg-night px-1.5 py-0.5 font-mono text-[8.5px] font-bold text-amber">{i.code}</span></td>
-                    <td className="max-w-[240px] px-4 py-2.5"><span className="block truncate font-bold text-ink" title={i.name}>{i.name}</span><span className="font-mono text-[8px] text-ink-soft">sejak {i.acquired}</span></td>
+                    <td className="max-w-[240px] px-4 py-2.5">
+                      <div className="flex items-center gap-2">
+                        {i.image && (
+                          <button type="button" onClick={() => setZoomItem(i)} title="Perbesar foto" aria-label={`Foto ${i.code}`} className="shrink-0">
+                            <img src={i.image} alt="" className="h-8 w-8 rounded-lg border border-line object-cover" />
+                          </button>
+                        )}
+                        <div className="min-w-0">
+                          <span className="block truncate font-bold text-ink" title={i.name}>{i.name}</span>
+                          <span className="font-mono text-[8px] text-ink-soft">sejak {i.acquired}</span>
+                        </div>
+                      </div>
+                    </td>
                     <td className="whitespace-nowrap px-4 py-2.5 text-[10px] font-semibold text-ink-soft">{i.category}</td>
                     <td className="whitespace-nowrap px-4 py-2.5 text-[10px] font-semibold text-ink-soft">{facility?.code} · {facility?.name.slice(0, 24)}</td>
                     <td className="whitespace-nowrap px-4 py-2.5"><Badge tone={i.condition === "baik" ? "green" : i.condition === "rusak_ringan" ? "amber" : "red"}>{CONDITION_LABEL[i.condition]}</Badge></td>
@@ -244,6 +279,15 @@ export default function Inventaris() {
         )}
       </Modal>
 
+      {/* ===== modal foto besar ===== */}
+      <Modal open={!!zoomItem} onClose={() => setZoomItem(null)} title={zoomItem?.name ?? "Foto Barang"} subtitle={zoomItem?.code} footer={
+        <button onClick={() => setZoomItem(null)} className="rounded-xl border border-line px-4 py-2 text-[10.5px] font-extrabold uppercase tracking-wider text-ink transition hover:bg-paper">Tutup</button>
+      }>
+        {zoomItem?.image && (
+          <img src={zoomItem.image} alt={`Foto ${zoomItem.name}`} className="mx-auto max-h-[58vh] w-auto rounded-xl border border-line" />
+        )}
+      </Modal>
+
       {/* ===== modal tambah/ubah ===== */}
       <Modal open={editItem !== null} onClose={() => setEditItem(null)} wide title={editItem === "new" ? "Tambah Aset Baru" : "Ubah Data Aset"} subtitle="Pastikan kode aset unik & sesuai standar DKV-WLMS" footer={
         <>
@@ -279,6 +323,25 @@ export default function Inventaris() {
           </div>
           <Field label="Harga Satuan (IDR)" hint={fmtIDR(Number(form.price) || 0)}><input type="number" min={0} step={50000} className={`${inputCls} font-mono`} value={form.price ?? 0} onChange={(e) => setForm({ ...form, price: Number(e.target.value) })} /></Field>
           <Field label="Tahun Perolehan"><input type="number" min={1990} max={2026} className={`${inputCls} font-mono`} value={form.acquired ?? 2026} onChange={(e) => setForm({ ...form, acquired: Number(e.target.value) })} /></Field>
+
+          <div className="sm:col-span-2">
+            <Field label="Foto Barang" hint="Opsional · otomatis dikompres (JPEG ±960 px) agar hemat penyimpanan">
+              <div className="flex items-center gap-3">
+                {form.image ? (
+                  <img src={form.image} alt="Pratinjau foto aset" className="h-16 w-16 rounded-xl border border-line object-cover" />
+                ) : (
+                  <span className="flex h-16 w-16 items-center justify-center rounded-xl border border-dashed border-line bg-card text-ink-soft"><Image size={20} /></span>
+                )}
+                <label className="cursor-pointer rounded-xl border border-line bg-card px-3 py-2 text-[10.5px] font-extrabold uppercase tracking-wider text-ink transition hover:border-flame hover:text-flame">
+                  Pilih Foto
+                  <input type="file" accept="image/*" className="hidden" aria-label="Pilih foto barang" onChange={onPickPhoto} />
+                </label>
+                {form.image && (
+                  <button type="button" onClick={() => setForm({ ...form, image: undefined })} className="rounded-xl border border-line px-3 py-2 text-[10.5px] font-extrabold uppercase tracking-wider text-ink-soft transition hover:border-[#b3382a] hover:text-[#b3382a]">Hapus Foto</button>
+                )}
+              </div>
+            </Field>
+          </div>
         </div>
       </Modal>
 

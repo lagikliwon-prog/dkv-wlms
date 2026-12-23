@@ -184,7 +184,7 @@ export default function Pengguna() {
                       <div className="flex items-center gap-2.5">
                         <Avatar name={u.name} size={36} />
                         <div className="min-w-0">
-                          <p className="flex items-center gap-1.5 text-[11px] font-extrabold leading-tight text-ink">{u.name}{isSelf && <Badge tone="blue">Anda</Badge>}</p>
+                          <p className="flex items-center gap-1.5 text-[11px] font-extrabold leading-tight text-ink">{u.name}{isSelf && <Badge tone="blue">Anda</Badge>}{u.pending && <Badge tone="amber" dot>Menunggu</Badge>}</p>
                           <p className="font-mono text-[8.5px] font-semibold text-ink-soft">{u.email}</p>
                         </div>
                       </div>
@@ -206,16 +206,28 @@ export default function Pengguna() {
                       </select>
                     </td>
                     <td className="whitespace-nowrap px-4 py-2.5">
-                      <button
-                        onClick={() => !isSelf && toggleUserActive(u.id)}
-                        disabled={isSelf}
-                        role="switch"
-                        aria-checked={u.active}
-                        aria-label={u.active ? "Nonaktifkan akun" : "Aktifkan akun"}
-                        className={`relative h-6 w-11 rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${u.active ? "bg-teal" : "bg-line-strong"}`}
-                      >
-                        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${u.active ? "left-[22px]" : "left-0.5"}`} />
-                      </button>
+                      {u.pending ? (
+                        <button
+                          onClick={() => !isSelf && updateUser(u.id, { active: true })}
+                          disabled={isSelf}
+                          aria-label={`Setujui ${u.name}`}
+                          title="Setujui pendaftaran — akun langsung aktif"
+                          className="rounded-xl border border-teal/40 bg-teal-soft px-3.5 py-1.5 text-[9.5px] font-black uppercase tracking-wider text-teal transition hover:bg-teal hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          Setujui
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => !isSelf && toggleUserActive(u.id)}
+                          disabled={isSelf}
+                          role="switch"
+                          aria-checked={u.active}
+                          aria-label={u.active ? "Nonaktifkan akun" : "Aktifkan akun"}
+                          className={`relative h-6 w-11 rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${u.active ? "bg-teal" : "bg-line-strong"}`}
+                        >
+                          <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${u.active ? "left-[22px]" : "left-0.5"}`} />
+                        </button>
+                      )}
                     </td>
                     <td className="whitespace-nowrap px-4 py-2.5">
                       {canManage && (

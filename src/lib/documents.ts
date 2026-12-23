@@ -25,6 +25,8 @@ export interface BuiltDoc {
   totalRow?: string[];
   blocks?: DocBlock[];
   notes?: string[];
+  /** galeri foto aset (opsional) — tampil sebagai grid foto berlabel di bawah tabel */
+  gallery?: { src: string; caption: string }[];
 }
 
 export interface DocDef {
@@ -199,6 +201,10 @@ const DOC_DEFS_RAW: DocDef[] = [
         ]),
         totalRow: ["", "", `TOTAL ${items.length} JENIS`, "", "", String(items.reduce((a, i) => a + i.stock, 0)), "unit", fmtIDR(items.reduce((a, i) => a + i.stock * i.price, 0)), ""],
         notes: [`Sumber dana: BOS Reguler / DAK Fisik — dicatat pada kartu inventaris masing-masing ruangan.`],
+        gallery: items
+          .filter((i) => i.image)
+          .slice(0, 24)
+          .map((i) => ({ src: i.image as string, caption: `${i.code} — ${i.name}` })),
       };
     },
   },
@@ -239,6 +245,10 @@ const DOC_DEFS_RAW: DocDef[] = [
           ];
         }),
         notes: ["KIR diperbarui otomatis setiap perubahan aset pada DKV-WLMS; cetak ulang tiap akhir semester."],
+        gallery: db.items
+          .filter((i) => (!fid || i.facilityId === fid) && i.image)
+          .slice(0, 24)
+          .map((i) => ({ src: i.image as string, caption: `${i.code} — ${i.name}` })),
       };
     },
   },
