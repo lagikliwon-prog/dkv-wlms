@@ -57,6 +57,8 @@ export interface InventoryItem {
   unit: string;
   price: number;
   acquired: number;
+  /** foto barang (opsional) — dataURL JPEG terkompresi */
+  image?: string;
 }
 
 export type LoanStatus = "menunggu" | "dipinjam" | "terlambat" | "dikembalikan" | "ditolak";
