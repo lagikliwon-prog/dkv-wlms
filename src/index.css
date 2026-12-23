@@ -1,0 +1,192 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Fraunces", ui-serif, Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --color-paper: #f4f1e8;
+  --color-panel: #ffffff;
+  --color-card: #fbfaf6;
+  --color-ink: #211d19;
+  --color-ink-soft: #6f6a5e;
+  --color-line: #e3dfd0;
+  --color-line-strong: #cdc8b6;
+
+  --color-flame: #e4572e;
+  --color-flame-deep: #c7431f;
+  --color-flame-soft: #fbe9de;
+
+  --color-teal: #0e6e5c;
+  --color-teal-soft: #e2efe9;
+
+  --color-amber: #e9a03b;
+  --color-amber-soft: #f8ecd4;
+
+  --color-night: #201c18;
+  --color-night-2: #2a2521;
+  --color-night-3: #38322c;
+  --color-cream: #f4f1e8;
+
+  --shadow-card: 0 1px 2px rgb(33 29 25 / 0.05), 0 8px 28px -12px rgb(33 29 25 / 0.22);
+  --shadow-pop: 0 24px 64px -18px rgb(20 17 14 / 0.45);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- decorative helpers ---------- */
+.dot-grid {
+  background-image: radial-gradient(rgb(244 241 232 / 0.16) 1.1px, transparent 1.1px);
+  background-size: 22px 22px;
+}
+.paper-dots {
+  background-image: radial-gradient(rgb(33 29 25 / 0.055) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+.grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.5;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E");
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: rgb(33 29 25 / 0.18);
+  border-radius: 99px;
+}
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes pulseDot {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.78);
+  }
+}
+.anim-fade-up {
+  animation: fadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.anim-toast {
+  animation: toastIn 0.3s ease both;
+}
+.anim-modal {
+  animation: modalIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.anim-pulse-dot {
+  animation: pulseDot 1.6s ease-in-out infinite;
+}
+
+/* ---------- print (Laporan) ---------- */
+@media print {
+  body {
+    background: #ffffff;
+  }
+  .print-hidden,
+  aside,
+  header {
+    display: none !important;
+  }
+  .print-full {
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    position: static !important;
+  }
+  .print-block {
+    box-shadow: none !important;
+    border: 1px solid #ddd !important;
+    break-inside: avoid;
+  }
+
+  /* ----- pratinjau dokumen (portal ke <body>) ----- */
+  body.print-doc #root {
+    display: none !important;
+  }
+  body.print-doc .doc-portal {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  body.print-doc .doc-sheet {
+    position: static !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    animation: none !important;
+  }
+  body.print-doc .doc-body {
+    overflow: visible !important;
+    max-height: none !important;
+    padding: 0 !important;
+  }
+  body.print-doc .doc-no-print {
+    display: none !important;
+  }
+
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+}
