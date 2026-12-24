@@ -130,7 +130,7 @@ function loadDB(): DB {
     if (raw) {
       const parsed = JSON.parse(raw) as DB;
       if (Array.isArray(parsed.items) && parsed.items.length > 0 && parsed.facilities?.length) {
-        if (!parsed.docSettings) parsed.docSettings = structuredClone(seedDB.docSettings); // backfill DB lama
+        parsed.docSettings = { ...structuredClone(seedDB.docSettings), ...parsed.docSettings }; // backfill DB lama (termasuk identitas sekolah)
         return parsed;
       }
     }
@@ -998,7 +998,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       pushToast("error", "Backup ditolak", "Harus ada minimal 1 Super Admin aktif.");
       return false;
     }
-    if (!restored.docSettings) restored.docSettings = structuredClone(seedDB.docSettings);
+    restored.docSettings = { ...structuredClone(seedDB.docSettings), ...restored.docSettings };
     setDb(restored);
     if (user) log(user.name, "memulihkan data dari file backup JSON");
     pushToast("success", "Backup dipulihkan", `${restored.items.length} aset · ${restored.users.length} pengguna · ${restored.materials.length} bahan.`);

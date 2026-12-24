@@ -25,34 +25,6 @@ export interface RemoteRow {
   updated_at: string;
 }
 
-export interface AuthSettings {
-  /** Daftar penyedia OAuth yang sedang aktif, mis. { google: true } */
-  external?: Record<string, boolean>;
-  /** false bila pendaftaran email dimatikan di dashboard Supabase */
-  disable_signup?: boolean;
-  /** true = email konfirmasi sudah dimatikan (autoconfirm) */
-  mailer_autoconfirm?: boolean;
-}
-
-/**
- * Ambil pengaturan publik /auth/v1/settings (butuh anon key).
- * Dipakai untuk menyembunyikan tombol Google bila provider belum aktif,
- * sehingga pengguna tidak mendarat di halaman JSON error Supabase.
- * null = tidak bisa dicek (jaringan/ mode lokal) → aplikasi berperilaku seperti biasa.
- */
-export async function fetchAuthSettings(): Promise<AuthSettings | null> {
-  if (!supabaseConfigured || !SUPA_URL || !SUPA_KEY) return null;
-  try {
-    const res = await fetch(`${SUPA_URL}/auth/v1/settings`, {
-      headers: { apikey: SUPA_KEY, Authorization: `Bearer ${SUPA_KEY}` },
-    });
-    if (!res.ok) return null;
-    return (await res.json()) as AuthSettings;
-  } catch {
-    return null;
-  }
-}
-
 /** Muat baris DB bersama (tabel app_state, id = 'main'). null = belum ada / gagal. */
 export async function fetchRemoteState(): Promise<RemoteRow | null> {
   const sb = getSupabase();

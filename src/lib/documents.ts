@@ -1701,7 +1701,7 @@ export function quickReportsFor(role: Role): DocDef[] {
 /* ============ ekspor Excel/CSV ============ */
 export function docToCSV(doc: BuiltDoc, s: DocSettings): string {
   const lines: string[][] = [
-    ["SMK NEGERI 2 MAJALENGKA — KOMPETENSI KEAHLIAN DESAIN KOMUNIKASI VISUAL"],
+    [`${(s.schoolName || "SMK NEGERI 2 MAJALENGKA").toUpperCase()} — ${(s.schoolMajor || "Kompetensi Keahlian Desain Komunikasi VISUAL").toUpperCase()}`],
     [doc.title],
     [docPeriod(s)],
     [],

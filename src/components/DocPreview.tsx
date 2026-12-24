@@ -5,20 +5,35 @@ import type { DocSettings } from "../types";
 import { docPeriod, downloadDocCSV, type BuiltDoc } from "../lib/documents";
 
 /* Kop surat standar — konsisten dengan halaman Laporan */
-export function KopSurat({ compact }: { compact?: boolean }) {
+export function KopSurat({ compact, settings }: { compact?: boolean; settings?: DocSettings }) {
+  const logo = settings?.schoolLogo;
+  const name = settings?.schoolName || "SMK NEGERI 2 MAJALENGKA";
+  const contact = [
+    settings?.schoolAddress || "Jl. K.H. Abdul Halim No. 89, Majalengka 45418",
+    settings?.schoolPhone ? `Telp ${settings.schoolPhone}` : "",
+    settings?.schoolMajor || "Kompetensi Keahlian Desain Komunikasi Visual",
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <div className={`flex items-center gap-4 border-b-4 border-double border-night/70 ${compact ? "px-4 py-3" : "px-6 py-4"}`}>
-      <svg width={compact ? 52 : 64} height={compact ? 52 : 64} viewBox="0 0 64 64" aria-hidden className="shrink-0">
-        <rect width="64" height="64" rx="14" fill="#201c18" />
-        <circle cx="32" cy="32" r="14.5" stroke="#e4572e" strokeWidth="4.6" />
-        <circle cx="32" cy="32" r="5.2" fill="#e9a03b" />
-      </svg>
+      {logo ? (
+        <img
+          src={logo}
+          alt="Logo sekolah"
+          className={`${compact ? "h-[52px] w-[52px]" : "h-16 w-16"} shrink-0 rounded-[14px] border border-line bg-white object-contain`}
+        />
+      ) : (
+        <svg width={compact ? 52 : 64} height={compact ? 52 : 64} viewBox="0 0 64 64" aria-hidden className="shrink-0">
+          <rect width="64" height="64" rx="14" fill="#201c18" />
+          <circle cx="32" cy="32" r="14.5" stroke="#e4572e" strokeWidth="4.6" />
+          <circle cx="32" cy="32" r="5.2" fill="#e9a03b" />
+        </svg>
+      )}
       <div className="min-w-0">
         <p className="text-[9px] font-bold uppercase tracking-[0.3em] text-ink-soft">Pemerintah Daerah Provinsi Jawa Barat · Dinas Pendidikan</p>
-        <h1 className="font-display text-[17px] font-black leading-tight tracking-tight text-night">SMK NEGERI 2 MAJALENGKA</h1>
-        <p className="text-[8px] font-semibold leading-snug text-ink-soft">
-          Jl. K.H. Abdul Halim No. 89, Majalengka 45418 · Telp (0233) 281178 · Kompetensi Keahlian Desain Komunikasi Visual
-        </p>
+        <h1 className="font-display text-[17px] font-black leading-tight tracking-tight text-night">{name}</h1>
+        <p className="text-[8px] font-semibold leading-snug text-ink-soft">{contact}</p>
       </div>
     </div>
   );
@@ -90,7 +105,7 @@ export default function DocPreview({ doc, settings, fileName, onClose, autoPrint
 
         {/* isi lembar dokumen */}
         <div className="doc-body overflow-y-auto px-5 py-5 sm:px-8">
-          <KopSurat />
+          <KopSurat settings={settings} />
 
           <div className="mt-4 text-center">
             <p className="font-display text-[15px] font-black uppercase leading-tight tracking-[0.06em] text-night">{doc.title}</p>

@@ -16,7 +16,7 @@ import {
 import { useStore } from "../lib/store";
 import LogoMark from "../components/Logo";
 import { inputCls } from "../components/ui";
-import { fetchAuthSettings, getSupabase, supabaseConfigured } from "../lib/remote";
+import { getSupabase, supabaseConfigured } from "../lib/remote";
 
 const LOCK_KEY = "dkvwlms.loginlock.v1";
 const MAX_FAILS = 5;
@@ -31,7 +31,7 @@ function readLock(): { fails: number; until: number } {
 }
 
 export default function Login() {
-  const { login, navigate, register } = useStore();
+  const { login, navigate, register, db } = useStore();
 
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
@@ -47,39 +47,6 @@ export default function Login() {
   const [remain, setRemain] = useState(() =>
     Math.max(0, Math.ceil((readLock().until - Date.now()) / 1000)),
   );
-  const [googleOn, setGoogleOn] = useState<boolean | null>(null);
-
-  /* Cek apakah provider Google aktif + tangkap pesan error balik dari OAuth */
-  useEffect(() => {
-    try {
-      const q = new URLSearchParams(window.location.search);
-      const hashRaw = window.location.hash.startsWith("#") ? window.location.hash.slice(1) : "";
-      const h = new URLSearchParams(hashRaw);
-      const oauthErr =
-        q.get("error_description") || q.get("error") || h.get("error_description") || h.get("error");
-      if (oauthErr) {
-        setError(
-          (q.get("error") || h.get("error")) === "access_denied"
-            ? "Login Google dibatalkan."
-            : "Login Google belum dapat digunakan. Silakan masuk atau daftar dengan email & kata sandi.",
-        );
-        window.history.replaceState({}, document.title, window.location.pathname);
-      }
-    } catch {
-      /* abaikan parameter yang tidak valid */
-    }
-    let alive = true;
-    if (supabaseConfigured) {
-      void fetchAuthSettings().then((s) => {
-        if (alive && s?.external && typeof s.external.google === "boolean") {
-          setGoogleOn(s.external.google);
-        }
-      });
-    }
-    return () => {
-      alive = false;
-    };
-  }, []);
 
   /* penguncian percobaan gagal — lapisan keamanan login */
   useEffect(() => {
@@ -207,17 +174,9 @@ export default function Login() {
   const googleLogin = () => {
     const sb = getSupabase();
     if (!sb) return;
-    if (googleOn === false) {
-      setError(
-        "Login Google belum aktif di server. Silakan daftar/masuk dengan email & kata sandi (tombol Buat Akun).",
-      );
-      return;
-    }
     setLoading(true);
-    /* BASE_URL = '/' di preview, '/dkv-wlms/' di GitHub Pages project site */
-    const redirectTo = window.location.origin + import.meta.env.BASE_URL;
     void sb.auth
-      .signInWithOAuth({ provider: "google", options: { redirectTo } })
+      .signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin } })
       .then(({ error }) => {
         if (error) {
           setLoading(false);
@@ -243,12 +202,16 @@ export default function Login() {
 
         {/* logo pojok kiri atas */}
         <div className="relative flex items-center gap-3 px-10 pt-8">
-          <LogoMark size={44} dark />
+          {db.docSettings.schoolLogo ? (
+            <img src={db.docSettings.schoolLogo} alt="Logo sekolah" className="h-11 w-11 rounded-xl border border-white/10 bg-white/95 object-contain" />
+          ) : (
+            <LogoMark size={44} dark />
+          )}
           <div>
             <p className="font-display text-xl font-black leading-none tracking-tight text-cream">
               DKV<span className="text-flame">-</span>WLMS
             </p>
-            <p className="mt-1 text-[8px] font-bold uppercase tracking-[0.3em] text-cream/55">SMK Negeri 2 Majalengka</p>
+            <p className="mt-1 text-[8px] font-bold uppercase tracking-[0.3em] text-cream/55">{db.docSettings.schoolName || "SMK Negeri 2 Majalengka"}</p>
           </div>
         </div>
 
@@ -305,7 +268,11 @@ export default function Login() {
       <section className="paper-dots relative flex min-h-screen w-full flex-col items-center justify-center overflow-y-auto bg-paper px-5 py-8 lg:w-[46%] lg:px-10">
         {/* logo mobile */}
         <div className="mb-6 flex items-center gap-2.5 lg:hidden">
-          <LogoMark size={38} dark={false} />
+          {db.docSettings.schoolLogo ? (
+            <img src={db.docSettings.schoolLogo} alt="Logo sekolah" className="h-[38px] w-[38px] rounded-xl border border-line bg-white object-contain" />
+          ) : (
+            <LogoMark size={38} dark={false} />
+          )}
           <p className="font-display text-lg font-black tracking-tight text-ink">
             DKV<span className="text-flame">-</span>WLMS
           </p>
@@ -440,7 +407,7 @@ export default function Login() {
               )}
             </button>
 
-            {supabaseConfigured && googleOn !== false && (
+            {supabaseConfigured && (
               <>
                 <div className="my-3 flex items-center gap-3 text-[9px] font-black uppercase tracking-[0.2em] text-ink-soft">
                   <span className="h-px flex-1 bg-line" /> atau <span className="h-px flex-1 bg-line" />
@@ -511,7 +478,7 @@ export default function Login() {
           </button>
 
           <p className="mt-5 flex items-center justify-center gap-1.5 text-center text-[8.5px] font-semibold text-ink-soft/75">
-            <Building2 size={11} /> © 2026 SMK Negeri 2 Majalengka — DKV-WLMS v2.4 · Dikembangkan untuk operasional bengkel DKV
+            <Building2 size={11} /> © 2026 {db.docSettings.schoolName || "SMK Negeri 2 Majalengka"} — DKV-WLMS v2.4 · Dikembangkan untuk operasional bengkel DKV
           </p>
         </div>
       </section>

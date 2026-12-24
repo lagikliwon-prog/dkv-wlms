@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
-import { BookOpen, Bot, ChevronDown, Download, FileText, Printer, Search, Users } from "lucide-react";
+import { useMemo, useState, type ChangeEvent } from "react";
+import { BookOpen, Bot, ChevronDown, Download, FileText, Image, Printer, Search, Users } from "lucide-react";
 import { useStore } from "../lib/store";
+import { compressImageToDataURL } from "../lib/utils";
 import AssistantChat from "../components/AssistantChat";
 import DocPreview from "../components/DocPreview";
 import { SOPS, type SOP } from "../data/sops";
@@ -45,6 +46,27 @@ export default function Dokumen() {
   // non-Super Admin: tampilan default langsung menyaring dokumen sesuai peran
   const [roleOnly, setRoleOnly] = useState(() => !!user && user.role !== "superadmin");
   const s = db.docSettings;
+
+  const onPickLogo = async (e: ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    if (!f.type.startsWith("image/")) {
+      toast("error", "Bukan file gambar", "Pilih file JPG/PNG.");
+      return;
+    }
+    if (f.size > 8 * 1024 * 1024) {
+      toast("error", "Logo terlalu besar", "Maksimal 8 MB.");
+      return;
+    }
+    try {
+      const dataUrl = await compressImageToDataURL(f, 640, 0.85);
+      updateDocSettings({ schoolLogo: dataUrl });
+      toast("success", "Logo diperbarui", "Berlaku untuk kop dokumen, laporan, sidebar, dan halaman depan.");
+    } catch {
+      toast("error", "Gagal membaca gambar", "Coba file logo lain.");
+    }
+  };
 
   const visibleDocs = useMemo(() => {
     const query = q.trim().toLowerCase();
@@ -248,6 +270,50 @@ export default function Dokumen() {
                   />
                 </label>
               ))}
+            </div>
+
+            <div className="mt-4 border-t border-dashed border-line pt-3">
+              <p className="mb-2 text-[9.5px] font-extrabold uppercase tracking-[0.12em] text-ink-soft">Identitas Sekolah — kop dokumen, laporan, sidebar &amp; halaman depan</p>
+              <div className="flex flex-wrap items-start gap-5">
+                <div className="flex items-center gap-3">
+                  {s.schoolLogo ? (
+                    <img src={s.schoolLogo} alt="Pratinjau logo sekolah" className="h-16 w-16 rounded-xl border border-line bg-white object-contain" />
+                  ) : (
+                    <span className="flex h-16 w-16 items-center justify-center rounded-xl border border-dashed border-line bg-card text-ink-soft"><Image size={20} /></span>
+                  )}
+                  <div className="flex flex-col gap-1.5">
+                    <label className="cursor-pointer rounded-xl border border-line bg-card px-3 py-2 text-[10px] font-extrabold uppercase tracking-wider text-ink transition hover:border-flame hover:text-flame">
+                      Pilih Logo
+                      <input type="file" accept="image/*" className="hidden" aria-label="Pilih logo sekolah" onChange={onPickLogo} />
+                    </label>
+                    {s.schoolLogo && (
+                      <button type="button" onClick={() => updateDocSettings({ schoolLogo: undefined })} className="rounded-xl border border-line px-3 py-2 text-[10px] font-extrabold uppercase tracking-wider text-ink-soft transition hover:border-[#b3382a] hover:text-[#b3382a]">Hapus Logo</button>
+                    )}
+                  </div>
+                </div>
+                <div className="grid min-w-[280px] flex-1 grid-cols-1 gap-3 sm:grid-cols-2">
+                  <label className="block">
+                    <span className="mb-1 block text-[9.5px] font-extrabold uppercase tracking-[0.12em] text-ink-soft">Nama Sekolah</span>
+                    <input aria-label="Nama sekolah" value={s.schoolName ?? ""} onChange={(e) => updateDocSettings({ schoolName: e.target.value })} className="h-10 w-full rounded-xl border border-line bg-card px-3 text-[12px] font-semibold outline-none focus:border-flame" />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-[9.5px] font-extrabold uppercase tracking-[0.12em] text-ink-soft">Telepon</span>
+                    <input aria-label="Telepon sekolah" value={s.schoolPhone ?? ""} onChange={(e) => updateDocSettings({ schoolPhone: e.target.value })} className="h-10 w-full rounded-xl border border-line bg-card px-3 font-mono text-[12px] font-semibold outline-none focus:border-flame" />
+                  </label>
+                  <label className="block sm:col-span-2">
+                    <span className="mb-1 block text-[9.5px] font-extrabold uppercase tracking-[0.12em] text-ink-soft">Alamat</span>
+                    <input aria-label="Alamat sekolah" value={s.schoolAddress ?? ""} onChange={(e) => updateDocSettings({ schoolAddress: e.target.value })} className="h-10 w-full rounded-xl border border-line bg-card px-3 text-[12px] font-semibold outline-none focus:border-flame" />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-[9.5px] font-extrabold uppercase tracking-[0.12em] text-ink-soft">Website</span>
+                    <input aria-label="Website sekolah" value={s.schoolWebsite ?? ""} onChange={(e) => updateDocSettings({ schoolWebsite: e.target.value })} className="h-10 w-full rounded-xl border border-line bg-card px-3 font-mono text-[12px] font-semibold outline-none focus:border-flame" />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-[9.5px] font-extrabold uppercase tracking-[0.12em] text-ink-soft">Kompetensi Keahlian</span>
+                    <input aria-label="Kompetensi keahlian" value={s.schoolMajor ?? ""} onChange={(e) => updateDocSettings({ schoolMajor: e.target.value })} className="h-10 w-full rounded-xl border border-line bg-card px-3 text-[12px] font-semibold outline-none focus:border-flame" />
+                  </label>
+                </div>
+              </div>
             </div>
             <p className="mt-2.5 font-mono text-[9px] font-bold uppercase tracking-wider text-ink-soft">{docPeriod(s)}</p>
           </section>

@@ -28,19 +28,23 @@ const FEATURES = [
 const ROLES = ["Guru", "Toolman", "Kaprog DKV", "Kepala Sekolah", "Ketua Bengkel", "Super Admin"];
 
 export default function Home() {
-  const { navigate } = useStore();
+  const { navigate, db } = useStore();
 
   return (
     <div className="dot-grid relative min-h-screen overflow-x-hidden bg-night text-cream">
       {/* ===== navigasi atas ===== */}
       <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
         <div className="flex items-center gap-3">
-          <LogoMark size={40} dark />
+          {db.docSettings.schoolLogo ? (
+            <img src={db.docSettings.schoolLogo} alt="Logo sekolah" className="h-10 w-10 rounded-xl border border-white/10 bg-white/95 object-contain" />
+          ) : (
+            <LogoMark size={40} dark />
+          )}
           <div>
             <p className="font-display text-lg font-black leading-none tracking-tight text-cream">
               DKV<span className="text-flame">-</span>WLMS
             </p>
-            <p className="mt-1 text-[8px] font-bold uppercase tracking-[0.28em] text-cream/55">SMK Negeri 2 Majalengka</p>
+            <p className="mt-1 text-[8px] font-bold uppercase tracking-[0.28em] text-cream/55">{db.docSettings.schoolName || "SMK Negeri 2 Majalengka"}</p>
           </div>
         </div>
         <button
@@ -131,7 +135,7 @@ export default function Home() {
       {/* ===== footer ===== */}
       <footer className="relative z-10 border-t border-white/8 px-5 py-6 text-center">
         <p className="text-[10px] font-semibold text-cream/45">
-          © 2026 SMK Negeri 2 Majalengka — DKV-WLMS · Sistem Manajemen Bengkel &amp; Laboratorium DKV
+          © 2026 {db.docSettings.schoolName || "SMK Negeri 2 Majalengka"} — DKV-WLMS · Sistem Manajemen Bengkel &amp; Laboratorium DKV
         </p>
       </footer>
     </div>

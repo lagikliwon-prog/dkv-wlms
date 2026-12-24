@@ -86,7 +86,11 @@ export default function Sidebar({ mobileOpen, onCloseMobile }: { mobileOpen: boo
       {/* ===== header / logo ===== */}
       <div className="flex items-center justify-between gap-2 border-b border-white/5 px-5 pb-5 pt-5">
         <div className="flex items-center gap-3">
-          <LogoMark size={42} dark />
+          {db.docSettings.schoolLogo ? (
+            <img src={db.docSettings.schoolLogo} alt="Logo sekolah" className="h-[42px] w-[42px] shrink-0 rounded-xl border border-white/10 bg-white/95 object-contain" />
+          ) : (
+            <LogoMark size={42} dark />
+          )}
           <Wordmark />
         </div>
         <button onClick={onCloseMobile} className="rounded-lg p-1.5 text-cream/60 hover:bg-white/5 lg:hidden" aria-label="Tutup menu">
@@ -96,13 +100,13 @@ export default function Sidebar({ mobileOpen, onCloseMobile }: { mobileOpen: boo
 
       {/* ===== identitas sekolah ===== */}
       <div className="mx-4 mt-4 rounded-2xl border border-white/8 bg-night-2 px-4 py-3">
-        <p className="text-[8.5px] font-extrabold uppercase tracking-[0.24em] text-amber/90">SMK Negeri 2 Majalengka</p>
+        <p className="text-[8.5px] font-extrabold uppercase tracking-[0.24em] text-amber/90">{db.docSettings.schoolName || "SMK Negeri 2 Majalengka"}</p>
         <p className="mt-1 text-[10.5px] font-semibold leading-snug text-cream/75">
-          Kompetensi Keahlian Desain Komunikasi Visual
+          {db.docSettings.schoolMajor || "Kompetensi Keahlian Desain Komunikasi Visual"}
         </p>
         <div className="mt-2 flex items-center gap-1.5">
           <span className="h-1.5 w-1.5 anim-pulse-dot rounded-full bg-emerald-400" />
-          <span className="text-[9.5px] font-semibold text-cream/50">10 fasilitas terpantau · Semester Ganjil 2026/2027</span>
+          <span className="text-[9.5px] font-semibold text-cream/50">{db.facilities.length} fasilitas terpantau · Semester {db.docSettings.semester} {db.docSettings.tahunAjaran}</span>
         </div>
       </div>
 

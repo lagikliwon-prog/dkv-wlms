@@ -167,6 +167,13 @@ export interface DocSettings {
   kepsek: string;
   kabeng: string;
   toolman: string;
+  /* identitas sekolah (opsional — data lama tanpa field ini tetap aman) */
+  schoolName?: string;
+  schoolAddress?: string;
+  schoolPhone?: string;
+  schoolWebsite?: string;
+  schoolMajor?: string;
+  schoolLogo?: string; // dataURL hasil kompresi
 }
 
 export interface DB {

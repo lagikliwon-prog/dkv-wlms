@@ -144,6 +144,11 @@ export const seedDB: DB = {
     kepsek: "Drs. H. Maman Sulaeman, M.Pd",
     kabeng: "Dewi Anggraeni, S.Pd",
     toolman: "Dede Firmansyah",
+    schoolName: "SMK NEGERI 2 MAJALENGKA",
+    schoolAddress: "Jl. K.H. Abdul Halim No. 89, Majalengka 45418",
+    schoolPhone: "(0233) 281178",
+    schoolWebsite: "smkwt.sch.id",
+    schoolMajor: "Kompetensi Keahlian Desain Komunikasi Visual",
   },
 
   users: [
