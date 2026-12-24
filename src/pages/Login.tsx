@@ -16,7 +16,7 @@ import {
 import { useStore } from "../lib/store";
 import LogoMark from "../components/Logo";
 import { inputCls } from "../components/ui";
-import { getSupabase, supabaseConfigured } from "../lib/remote";
+import { fetchAuthSettings, getSupabase, supabaseConfigured } from "../lib/remote";
 
 const LOCK_KEY = "dkvwlms.loginlock.v1";
 const MAX_FAILS = 5;
@@ -47,6 +47,39 @@ export default function Login() {
   const [remain, setRemain] = useState(() =>
     Math.max(0, Math.ceil((readLock().until - Date.now()) / 1000)),
   );
+  const [googleOn, setGoogleOn] = useState<boolean | null>(null);
+
+  /* Cek apakah provider Google aktif + tangkap pesan error balik dari OAuth */
+  useEffect(() => {
+    try {
+      const q = new URLSearchParams(window.location.search);
+      const hashRaw = window.location.hash.startsWith("#") ? window.location.hash.slice(1) : "";
+      const h = new URLSearchParams(hashRaw);
+      const oauthErr =
+        q.get("error_description") || q.get("error") || h.get("error_description") || h.get("error");
+      if (oauthErr) {
+        setError(
+          (q.get("error") || h.get("error")) === "access_denied"
+            ? "Login Google dibatalkan."
+            : "Login Google belum dapat digunakan. Silakan masuk atau daftar dengan email & kata sandi.",
+        );
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    } catch {
+      /* abaikan parameter yang tidak valid */
+    }
+    let alive = true;
+    if (supabaseConfigured) {
+      void fetchAuthSettings().then((s) => {
+        if (alive && s?.external && typeof s.external.google === "boolean") {
+          setGoogleOn(s.external.google);
+        }
+      });
+    }
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   /* penguncian percobaan gagal — lapisan keamanan login */
   useEffect(() => {
@@ -174,9 +207,17 @@ export default function Login() {
   const googleLogin = () => {
     const sb = getSupabase();
     if (!sb) return;
+    if (googleOn === false) {
+      setError(
+        "Login Google belum aktif di server. Silakan daftar/masuk dengan email & kata sandi (tombol Buat Akun).",
+      );
+      return;
+    }
     setLoading(true);
+    /* BASE_URL = '/' di preview, '/dkv-wlms/' di GitHub Pages project site */
+    const redirectTo = window.location.origin + import.meta.env.BASE_URL;
     void sb.auth
-      .signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin } })
+      .signInWithOAuth({ provider: "google", options: { redirectTo } })
       .then(({ error }) => {
         if (error) {
           setLoading(false);
@@ -399,7 +440,7 @@ export default function Login() {
               )}
             </button>
 
-            {supabaseConfigured && (
+            {supabaseConfigured && googleOn !== false && (
               <>
                 <div className="my-3 flex items-center gap-3 text-[9px] font-black uppercase tracking-[0.2em] text-ink-soft">
                   <span className="h-px flex-1 bg-line" /> atau <span className="h-px flex-1 bg-line" />
